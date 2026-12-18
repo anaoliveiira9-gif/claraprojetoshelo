@@ -37,18 +37,30 @@ export function EmailLink({
   );
 }
 
+const WHATSAPP_GREETING = "Olá! Vim pelo site da ALUMNA e gostaria de conversar sobre um projeto.";
+
 export function WhatsappLink({
   className,
   children,
+  message = WHATSAPP_GREETING,
 }: {
   className?: string;
   children: ReactNode;
+  /** Pre-filled text for the chat (defaults to a short greeting). */
+  message?: string;
 }) {
   const { contact } = useSiteContent();
   // wa.me only accepts bare digits — strip the "+55 (11) 9…" formatting
   // people naturally type into the admin field.
-  const whatsappDigits = contact.whatsappNumber?.replace(/\D/g, "") ?? "";
-  const whatsappUrl = whatsappDigits ? `https://wa.me/${whatsappDigits}` : null;
+  let whatsappDigits = contact.whatsappNumber?.replace(/\D/g, "") ?? "";
+  // A Brazilian number typed without the country code (DDD + 8–9 digits)
+  // would open a chat with the wrong country — prefix 55.
+  if (whatsappDigits.length === 10 || whatsappDigits.length === 11) {
+    whatsappDigits = `55${whatsappDigits}`;
+  }
+  const whatsappUrl = whatsappDigits
+    ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(message)}`
+    : null;
   if (!whatsappUrl) {
     return (
       <span

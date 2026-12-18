@@ -10,11 +10,12 @@ import {
   OBJECTIVE_OPTIONS,
   PRIORITY_OPTIONS,
   STYLE_OPTIONS,
+  diagnosticSummary,
   suggestScope,
   type ProjectSelection,
 } from "@/lib/diagnostic";
 import { formatEstimate, getService, type ServiceSlug } from "@/lib/pricing";
-import { submitBriefing } from "@/lib/briefing";
+import { briefingWhatsappMessage, submitBriefing } from "@/lib/briefing";
 import { createMockCharge, type MockChargeResult } from "@/lib/payments";
 import { SectionLabel } from "@/components/section-label";
 import { EmailLink, WhatsappLink } from "@/components/contact-links";
@@ -91,8 +92,14 @@ export function BudgetFlow({
     message: "",
   });
   const [briefingStatus, setBriefingStatus] = useState<
-    "idle" | "sending" | "sent"
+    "idle" | "sending" | "sent" | "error"
   >(contactPrefilled ? "sent" : "idle");
+  const [briefingError, setBriefingError] = useState("");
+
+  const briefingContext = {
+    summary: hasSelection ? diagnosticSummary(selection) : [],
+    estimate: hasSelection ? formatEstimate(estimate) : null,
+  };
 
   const [method, setMethod] = useState<PaymentMethodId>("pix");
   const [chargeStatus, setChargeStatus] = useState<
@@ -105,8 +112,13 @@ export function BudgetFlow({
   async function handleBriefingSubmit(event: React.FormEvent) {
     event.preventDefault();
     setBriefingStatus("sending");
-    await submitBriefing(briefing);
-    setBriefingStatus("sent");
+    const result = await submitBriefing(briefing, briefingContext);
+    if (result.ok) {
+      setBriefingStatus("sent");
+    } else {
+      setBriefingError(result.error);
+      setBriefingStatus("error");
+    }
   }
 
   async function handleCharge() {
@@ -259,6 +271,11 @@ export function BudgetFlow({
             >
               {briefingStatus === "sending" ? "Enviando…" : "Enviar briefing"}
             </button>
+            {briefingStatus === "error" && (
+              <p role="alert" className="text-sm text-red-400 sm:col-span-2">
+                {briefingError}
+              </p>
+            )}
           </form>
         )}
       </div>
@@ -416,7 +433,14 @@ export function BudgetFlow({
           <EmailLink className="flex items-center gap-3 border border-paper px-6 py-3.5 font-mono text-xs uppercase tracking-[0.25em] text-paper transition-colors hover:border-accent hover:text-accent">
             E-mail →
           </EmailLink>
-          <WhatsappLink className="flex items-center gap-3 border border-paper px-6 py-3.5 font-mono text-xs uppercase tracking-[0.25em] text-paper transition-colors hover:border-accent hover:text-accent">
+          <WhatsappLink
+            message={
+              briefing.name && briefing.email
+                ? briefingWhatsappMessage(briefing, briefingContext)
+                : undefined
+            }
+            className="flex items-center gap-3 border border-paper px-6 py-3.5 font-mono text-xs uppercase tracking-[0.25em] text-paper transition-colors hover:border-accent hover:text-accent"
+          >
             WhatsApp →
           </WhatsappLink>
         </div>

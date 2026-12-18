@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { NAV_LINKS } from "@/lib/config";
 import { EmailLink, WhatsappLink } from "@/components/contact-links";
+import { formatBrazilPhone } from "@/lib/utils";
 import { useSiteContent } from "@/components/site-content-provider";
 
 export function SiteFooter() {
@@ -60,7 +61,9 @@ export function SiteFooter() {
               </li>
               <li>
                 <WhatsappLink className="transition-colors hover:text-paper">
-                  WhatsApp
+                  {contact.whatsappNumber
+                    ? `WhatsApp ${formatBrazilPhone(contact.whatsappNumber)}`
+                    : "WhatsApp"}
                 </WhatsappLink>
               </li>
               <li>{contact.address}</li>

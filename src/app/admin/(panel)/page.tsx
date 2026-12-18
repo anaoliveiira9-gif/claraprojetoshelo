@@ -116,21 +116,18 @@ export default async function AdminDashboardPage() {
           Leads e uso do configurador
         </p>
         <div className="mt-4 border border-line p-6">
-          <StatusPill ok={false} label="Sem banco de dados conectado" />
+          <StatusPill ok label="Recebendo leads" />
           <p className="mt-3 max-w-lg text-sm leading-relaxed text-paper-dim">
-            O diagnóstico do configurador ainda não é salvo em lugar nenhum —
-            hoje ele só é simulado no navegador de quem preenche. Para
-            receber leads e ver quais serviços são mais selecionados aqui
-            dentro, é preciso conectar um banco de dados real (ex: Supabase).
-            Nada é exibido nesta seção até isso existir, para não mostrar
-            números inventados.
+            Cada diagnóstico do &ldquo;Começar um projeto&rdquo; e cada
+            briefing do orçamento fica salvo e aparece na página de Leads,
+            com o resumo do projeto e a estimativa que a pessoa viu.
           </p>
           <Link
             href="/admin/leads"
             data-cursor-hover
             className="mt-4 inline-block font-mono text-xs uppercase tracking-[0.2em] text-paper underline underline-offset-4 hover:text-accent"
           >
-            Ver detalhes →
+            Ver leads →
           </Link>
         </div>
       </div>

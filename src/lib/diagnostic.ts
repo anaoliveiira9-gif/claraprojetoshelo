@@ -6,6 +6,7 @@ import {
   ADDON_OPTIONS,
   STYLE_OPTIONS,
   computeEstimate,
+  formatEstimate,
   type BuildOption,
   type ObjectiveOption,
   type FeatureOption,
@@ -15,6 +16,7 @@ import {
   type EstimateResult,
   type ServiceSlug,
 } from "@/lib/pricing";
+import { submitLead, type LeadResult } from "@/lib/lead-actions";
 
 export {
   BUILD_OPTIONS,
@@ -93,16 +95,44 @@ export function buildDiagnosticPayload(
   };
 }
 
-/**
- * Mocked submission — no backend wired up yet. Swap the body for a real
- * call (e.g. POST /api/diagnostico, a CRM webhook, a Supabase insert)
- * when ready; `DiagnosticPayload` above is already the shape that
- * endpoint should accept, so the call site doesn't need to change.
- */
-export async function submitDiagnostic(
-  payload: DiagnosticPayload
-): Promise<{ ok: true; receivedAt: string }> {
-  void payload;
-  await new Promise((resolve) => setTimeout(resolve, 900));
-  return { ok: true, receivedAt: new Date().toISOString() };
+/** One line per answered question — used for the stored lead and for the
+ * WhatsApp message the visitor can send with their diagnostic. */
+export function diagnosticSummary(project: ProjectSelection): string[] {
+  const lines: string[] = [];
+  const add = (label: string, items: readonly string[]) => {
+    if (items.length) lines.push(`${label}: ${items.join(", ")}`);
+  };
+  add("Projeto", project.builds);
+  add("Objetivo", project.objectives);
+  add("Recursos", project.features);
+  add("Prioridades", project.priorities);
+  add("Adicionais", project.addons);
+  if (project.style) lines.push(`Estilo: ${project.style}`);
+  return lines;
+}
+
+/** Ready-to-send WhatsApp text summarizing the diagnostic. */
+export function diagnosticWhatsappMessage(payload: DiagnosticPayload): string {
+  const { contact } = payload;
+  return [
+    `Olá! Sou ${contact.name}${contact.company ? ` (${contact.company})` : ""} e acabei de preencher o diagnóstico no site da ALUMNA.`,
+    "",
+    ...diagnosticSummary(payload.project),
+    `Estimativa: ${formatEstimate(payload.estimate)}`,
+    "",
+    `E-mail: ${contact.email}`,
+  ].join("\n");
+}
+
+/** Stores the diagnostic as a lead (see /admin/leads). */
+export async function submitDiagnostic(payload: DiagnosticPayload): Promise<LeadResult> {
+  return submitLead({
+    source: "start-a-project",
+    name: payload.contact.name,
+    email: payload.contact.email,
+    company: payload.contact.company,
+    whatsapp: payload.contact.whatsapp,
+    summary: diagnosticSummary(payload.project),
+    estimate: formatEstimate(payload.estimate),
+  });
 }

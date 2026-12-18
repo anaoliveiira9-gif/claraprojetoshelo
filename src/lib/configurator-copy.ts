@@ -67,7 +67,7 @@ export const PRIORITY_DESCRIPTIONS: Record<PriorityOption, string> = {
 export const ADDON_DESCRIPTIONS: Record<AddonOption, string> = {
   Automação: "Conectar ferramentas e reduzir trabalho manual",
   "UX/UI": "Só o design da interface, sem desenvolver",
-  "Identidade digital": "Marca (logo, cores) aplicada ao digital",
+  "Identidade digital": "Marca (logo, cores) aplicada ao digital — 30% off junto do projeto",
   "Manutenção e evolução": `Suporte contínuo, a partir de ${formatBRL(getService("manutencao-evolucao")!.basePrice)}/mês`,
 };
 

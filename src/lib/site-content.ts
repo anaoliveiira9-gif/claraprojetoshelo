@@ -97,8 +97,10 @@ export const DEFAULT_CONTENT: SiteContent = {
     city: "Brasil",
   },
   contact: {
-    email: null,
-    whatsappNumber: null,
+    email: "alumnatecnologias@gmail.com",
+    // Studio's professional WhatsApp (DDI 55 + DDD 41). The admin panel can
+    // replace it; an empty field falls back here (see getSiteContent).
+    whatsappNumber: "5541988447849",
     instagram: null,
     address: "Disponível para projetos em todo o Brasil, remoto por padrão.",
   },
@@ -333,7 +335,19 @@ export async function getSiteContent(): Promise<SiteContent> {
     const parsed = JSON.parse(text) as Partial<SiteContent>;
     // Shallow-merge over defaults so a field added to the schema after the
     // blob was last saved still has a sane value instead of `undefined`.
-    return { ...DEFAULT_CONTENT, ...parsed };
+    const merged = { ...DEFAULT_CONTENT, ...parsed };
+    return {
+      ...merged,
+      contact: {
+        ...DEFAULT_CONTENT.contact,
+        ...parsed.contact,
+        // A blob saved before these existed stores `null` — keep the studio's
+        // e-mail and WhatsApp reachable instead of disabling the buttons.
+        email: parsed.contact?.email || DEFAULT_CONTENT.contact.email,
+        whatsappNumber:
+          parsed.contact?.whatsappNumber || DEFAULT_CONTENT.contact.whatsappNumber,
+      },
+    };
   } catch {
     return DEFAULT_CONTENT;
   }

@@ -16,6 +16,7 @@ import {
   STYLE_OPTIONS,
   suggestScope,
   buildDiagnosticPayload,
+  diagnosticWhatsappMessage,
   submitDiagnostic,
   type BuildOption,
   type ContactInfo,
@@ -212,8 +213,9 @@ function ConfiguratorFlow() {
   const contactFieldIds = useId();
 
   const [submitStatus, setSubmitStatus] = useState<
-    "idle" | "sending" | "sent"
+    "idle" | "sending" | "sent" | "error"
   >("idle");
+  const [submitError, setSubmitError] = useState("");
 
   const isFirstRender = useRef(true);
 
@@ -314,10 +316,18 @@ function ConfiguratorFlow() {
 
   async function handleSubmit() {
     setSubmitStatus("sending");
-    const payload = buildDiagnosticPayload(selection, contact);
-    await submitDiagnostic(payload);
-    setSubmitStatus("sent");
+    const result = await submitDiagnostic(buildDiagnosticPayload(selection, contact));
+    if (result.ok) {
+      setSubmitStatus("sent");
+    } else {
+      setSubmitError(result.error);
+      setSubmitStatus("error");
+    }
   }
+
+  const whatsappMessage = diagnosticWhatsappMessage(
+    buildDiagnosticPayload(selection, contact)
+  );
 
   const orcamentoQuery = new URLSearchParams({
     builds: selection.builds.join(","),
@@ -668,7 +678,8 @@ function ConfiguratorFlow() {
                     </p>
                     <p className="mt-2 text-sm leading-relaxed text-paper-dim">
                       Recebemos suas respostas. A ALUMNA responde em até 1
-                      dia útil pelo e-mail informado.
+                      dia útil pelo e-mail informado — ou mande o resumo
+                      pelo WhatsApp para adiantar a conversa.
                     </p>
                     <Link
                       href={`/orcamento?${orcamentoQuery}`}
@@ -679,6 +690,12 @@ function ConfiguratorFlow() {
                     </Link>
                   </div>
                 ) : (
+                  <div>
+                  {submitStatus === "error" && (
+                    <p role="alert" className="mb-4 text-sm text-red-400">
+                      {submitError}
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={handleSubmit}
@@ -688,8 +705,11 @@ function ConfiguratorFlow() {
                   >
                     {submitStatus === "sending"
                       ? "Enviando…"
-                      : "Enviar diagnóstico →"}
+                      : submitStatus === "error"
+                        ? "Tentar novamente →"
+                        : "Enviar diagnóstico →"}
                   </button>
+                  </div>
                 )}
               </div>
 
@@ -698,8 +718,11 @@ function ConfiguratorFlow() {
                   Prefere conversar diretamente?
                 </p>
                 <div className="mt-4 flex flex-wrap gap-4">
-                  <WhatsappLink className="flex items-center gap-3 border border-line px-6 py-3.5 font-mono text-xs uppercase tracking-[0.25em] text-paper transition-colors hover:border-accent hover:text-accent">
-                    Falar pelo WhatsApp →
+                  <WhatsappLink
+                    message={whatsappMessage}
+                    className="flex items-center gap-3 border border-line px-6 py-3.5 font-mono text-xs uppercase tracking-[0.25em] text-paper transition-colors hover:border-accent hover:text-accent"
+                  >
+                    Enviar resumo pelo WhatsApp →
                   </WhatsappLink>
                   <EmailLink className="flex items-center gap-3 border border-line px-6 py-3.5 font-mono text-xs uppercase tracking-[0.25em] text-paper transition-colors hover:border-accent hover:text-accent">
                     Enviar um e-mail →

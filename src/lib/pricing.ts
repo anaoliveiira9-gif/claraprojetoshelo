@@ -11,9 +11,9 @@
 
 // ---------------------------------------------------------------------------
 // Step 01 — "O que vamos criar?" (project type, multi-select, pricing anchor)
-// The FIRST option selected — not the most expensive — is the anchor: order
-// of selection is what the client meant as "the project", everything else
-// picked alongside it is treated as an added surface, not a second project.
+// The most substantial type selected is the anchor; everything else picked
+// alongside it is an added surface, not a second project. (Anchoring on the
+// first click made "Site + Loja" cheaper than "Loja" alone.)
 // ---------------------------------------------------------------------------
 
 export const BUILD_OPTIONS = [
@@ -150,6 +150,19 @@ const ADDON_WEIGHT: Record<AddonOption, number> = {
 };
 
 const RECURRING_ADDONS: AddonOption[] = ["Manutenção e evolução"];
+
+/** Add-ons whose effort grows with the project they're attached to: inside
+ * a project they cost at most this share of its base price (and never more
+ * than their standalone "a partir de"). Identidade digital is a brand
+ * deliverable independent of project size, so it stays at its own price. */
+const ADDON_SCALES_WITH_PROJECT: AddonOption[] = ["UX/UI", "Automação"];
+const ADDON_PROJECT_SHARE = 0.5;
+
+/** Package discount when an add-on is contracted together with a project
+ * (its standalone service page keeps the full "a partir de" price). */
+const ADDON_BUNDLE_DISCOUNT: Partial<Record<AddonOption, number>> = {
+  "Identidade digital": 0.3,
+};
 
 // ---------------------------------------------------------------------------
 // Step 06 — "Como você imagina esse projeto?" (single choice)
@@ -483,9 +496,9 @@ type ComplexityTier = "Essencial" | "Profissional" | "Avançado" | "Sob medida";
 
 const TIERS: { name: ComplexityTier; minScore: number; spread: [number, number] }[] = [
   { name: "Essencial", minScore: 0, spread: [0.95, 1.15] },
-  { name: "Profissional", minScore: 2, spread: [1.0, 1.3] },
-  { name: "Avançado", minScore: 5, spread: [1.05, 1.45] },
-  { name: "Sob medida", minScore: 9, spread: [1.1, 1.6] },
+  { name: "Profissional", minScore: 2, spread: [1.0, 1.25] },
+  { name: "Avançado", minScore: 5, spread: [1.05, 1.35] },
+  { name: "Sob medida", minScore: 9, spread: [1.1, 1.45] },
 ];
 
 export interface EstimateInput {
@@ -567,15 +580,16 @@ export function computeEstimate(input: EstimateInput): EstimateResult {
     return { min: 0, max: 0, isRecurring: monthly > 0, monthly, hasRange: false };
   }
 
-  // Anchor: the FIRST project type the client selected — order, not price,
-  // decides what "the project" is. Everything selected alongside it is an
-  // added surface, not a second project.
-  const anchorBuild = input.builds[0];
+  // Anchor: the most substantial project type selected. Everything selected
+  // alongside it is an added surface at a fraction of its own price.
+  const anchorBuild = input.builds.reduce((a, b) =>
+    BUILD_OPTION_BASE[b] > BUILD_OPTION_BASE[a] ? b : a
+  );
   let base = BUILD_OPTION_BASE[anchorBuild];
   if (service?.buildOption && service.basePrice > base) base = service.basePrice;
 
   const extraSurfaces = input.builds
-    .slice(1)
+    .filter((build) => build !== anchorBuild)
     .reduce((sum, build) => sum + BUILD_OPTION_BASE[build] * EXTRA_SURFACE_FACTOR, 0);
 
   const implied = impliedSet(input);
@@ -583,16 +597,21 @@ export function computeEstimate(input: EstimateInput): EstimateResult {
   const featuresSum = weightedSum(input.features, FEATURE_WEIGHT, implied);
 
   const impliedAddonSet = impliedAddons(input);
+  // Add-ons are fixed-scope deliverables: priced on their own and added to
+  // the range afterwards, never inflated by the complexity spread or the
+  // priority nudge. Design/automation work scales with the project it sits
+  // on — UX/UI for a landing page can't cost more than the landing itself.
   const addonsSum = oneTimeAddons.reduce((sum, addon) => {
-    const weight = ADDON_WEIGHT[addon];
-    return sum + (impliedAddonSet.has(addon) ? weight * IMPLIED_WEIGHT_FACTOR : weight);
+    const scaled = ADDON_SCALES_WITH_PROJECT.includes(addon)
+      ? Math.min(ADDON_WEIGHT[addon], base * ADDON_PROJECT_SHARE)
+      : ADDON_WEIGHT[addon] * (1 - (ADDON_BUNDLE_DISCOUNT[addon] ?? 0));
+    return sum + (impliedAddonSet.has(addon) ? scaled * IMPLIED_WEIGHT_FACTOR : scaled);
   }, 0);
 
   const priorityBoost =
     1 + Math.min(PRIORITY_BOOST_CAP, input.priorities.length * PRIORITY_STEP_BOOST);
 
-  const rawTotal =
-    (base + extraSurfaces + objectivesSum + featuresSum + addonsSum) * priorityBoost;
+  const rawTotal = (base + extraSurfaces + objectivesSum + featuresSum) * priorityBoost;
 
   // Complexity score: non-implied ("real") items count far more than ones
   // already implied by the chosen project type, so ticking a common box
@@ -630,6 +649,9 @@ export function computeEstimate(input: EstimateInput): EstimateResult {
   // estimate.
   min = Math.max(min, base);
   max = Math.max(max, min + base * 0.15);
+
+  min += addonsSum;
+  max += addonsSum;
 
   const hasRange = input.objectives.length + input.features.length + oneTimeAddons.length > 0;
 
