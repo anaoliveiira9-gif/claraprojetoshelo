@@ -73,7 +73,9 @@ export function OrbitTopbar() {
   useCloseOnEscape(profileOpen, () => setProfileOpen(false), profileTriggerRef);
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[var(--orbit-border)] bg-[var(--orbit-surface)] px-4 sm:px-6">
+    // Clears the fixed ALUMNA exit pill (top-left, see LabExitBar): below it
+    // until the sidebar appears, then just to its right.
+    <header className="flex min-h-14 shrink-0 items-center justify-between gap-4 border-b border-[var(--orbit-border)] bg-[var(--orbit-surface)] px-4 pb-2 pt-[52px] sm:px-6 sm:pt-[60px] md:h-14 md:py-0 md:pl-10">
       <form
         role="search"
         onSubmit={(event) => {

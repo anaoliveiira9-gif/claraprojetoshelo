@@ -24,7 +24,7 @@ export function OrbitSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden w-56 shrink-0 flex-col border-r border-[var(--orbit-border)] bg-[var(--orbit-surface)] px-3 py-4 md:flex">
+    <aside className="hidden w-56 shrink-0 flex-col border-r border-[var(--orbit-border)] bg-[var(--orbit-surface)] px-3 pb-4 pt-16 md:flex">
       <div className="px-2 pb-6">
         <OrbitWordmark />
       </div>
