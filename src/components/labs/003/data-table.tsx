@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, normalizeSearch } from "@/lib/utils";
 import { PROCESSOS, type Processo, type ProcessoStatus } from "@/components/labs/003/dados-data";
 
 type SortKey = keyof Pick<
@@ -30,18 +30,27 @@ const STATUS_STYLES: Record<ProcessoStatus, string> = {
 
 const PAGE_SIZE = 10;
 
-export function DataTable() {
-  const [query, setQuery] = useState("");
+/** Priority sorts by urgency, not alphabetically ("Alta, Baixa, Média"). */
+const PRIORIDADE_RANK: Record<string, number> = { Alta: 0, "Média": 1, Baixa: 2 };
+
+/** "2026-08-28" → "28/08/2026". */
+function formatPrazo(iso: string) {
+  const [year, month, day] = iso.split("-");
+  return day && month && year ? `${day}/${month}/${year}` : iso;
+}
+
+export function DataTable({ initialQuery = "" }: { initialQuery?: string }) {
+  const [query, setQuery] = useState(initialQuery);
   const [sortKey, setSortKey] = useState<SortKey>("prazo");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeSearch(query);
     if (!q) return PROCESSOS;
     return PROCESSOS.filter((p) =>
       [p.id, p.nome, p.area, p.responsavel, p.status, p.prioridade].some((field) =>
-        field.toLowerCase().includes(q),
+        normalizeSearch(field).includes(q),
       ),
     );
   }, [query]);
@@ -52,7 +61,9 @@ export function DataTable() {
       const av = a[sortKey];
       const bv = b[sortKey];
       let cmp: number;
-      if (typeof av === "number" && typeof bv === "number") {
+      if (sortKey === "prioridade") {
+        cmp = (PRIORIDADE_RANK[a.prioridade] ?? 9) - (PRIORIDADE_RANK[b.prioridade] ?? 9);
+      } else if (typeof av === "number" && typeof bv === "number") {
         cmp = av - bv;
       } else {
         cmp = String(av).localeCompare(String(bv), "pt-BR");
@@ -177,7 +188,7 @@ export function DataTable() {
                 </td>
                 <td className="px-4 py-2.5 text-[var(--orbit-secondary)]">{row.prioridade}</td>
                 <td className="px-4 py-2.5 font-[family-name:var(--font-jetbrains)] text-xs tabular-nums text-[var(--orbit-secondary)]">
-                  {row.prazo}
+                  {formatPrazo(row.prazo)}
                 </td>
                 <td className="px-4 py-2.5 text-right font-[family-name:var(--font-jetbrains)] text-xs tabular-nums text-[var(--orbit-ink)]">
                   {row.progresso}%

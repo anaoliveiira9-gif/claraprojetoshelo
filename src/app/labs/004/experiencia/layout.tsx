@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Newsreader } from "next/font/google";
 import { LabExitBar } from "@/components/labs/lab-exit-bar";
 import { FavoritesProvider } from "@/components/labs/004/favorites-context";
@@ -8,6 +9,10 @@ const newsreader = Newsreader({
   subsets: ["latin"],
   display: "swap",
 });
+
+export const metadata: Metadata = {
+  title: "Vértice — Imóveis de Alto Padrão",
+};
 
 /**
  * VÉRTICE lives inside ALUMNA's lab shell but deliberately overrides the

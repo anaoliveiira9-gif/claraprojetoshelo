@@ -42,6 +42,14 @@ export function MapListView({ properties }: { properties: Property[] }) {
     setSelectedId((current) => (current === id ? null : id));
   }
 
+  /** From the list: on mobile the quick-look card lives in the (hidden) map
+   * panel, so selecting a row also flips to the map to actually show it.
+   * Harmless on desktop, where both panels are always visible. */
+  function selectFromList(id: string) {
+    if (selectedId !== id) setMobileView("mapa");
+    selectProperty(id);
+  }
+
   if (properties.length === 0) {
     return (
       <div className="rounded-sm border border-dashed border-[#DDD5C8] py-16 text-center text-sm text-[#6B6157]">
@@ -184,15 +192,19 @@ export function MapListView({ properties }: { properties: Property[] }) {
                   role="button"
                   tabIndex={0}
                   data-cursor-hover
-                  onClick={() => selectProperty(property.id)}
+                  onClick={() => selectFromList(property.id)}
                   onMouseEnter={() => setHoveredId(property.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onFocus={() => setHoveredId(property.id)}
                   onBlur={() => setHoveredId(null)}
                   onKeyDown={(event) => {
+                    // Enter/Space on the nested "ver detalhes" link or heart
+                    // button bubbles up here — leave those to their own
+                    // default action instead of hijacking them as a row select.
+                    if (event.target !== event.currentTarget) return;
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      selectProperty(property.id);
+                      selectFromList(property.id);
                     }
                   }}
                   aria-pressed={isSelected}

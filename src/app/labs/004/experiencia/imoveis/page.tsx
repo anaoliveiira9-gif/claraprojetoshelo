@@ -16,7 +16,10 @@ export default async function ImoveisPage({
       </p>
 
       <div className="mt-8">
-        <ListingClient initialQ={q} initialTipo={tipo} />
+        {/* Keyed on the query so a new search submitted while already on
+            this page (client-side navigation, same route) re-seeds the
+            filters instead of keeping the previous search's state. */}
+        <ListingClient key={`${q}|${tipo}`} initialQ={q} initialTipo={tipo} />
       </div>
     </div>
   );

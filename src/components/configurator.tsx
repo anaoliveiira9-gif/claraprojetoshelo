@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -156,7 +156,18 @@ const emptyContact: ContactInfo = {
   whatsapp: "",
 };
 
+/**
+ * The preselection (?servico= / ?focus=) only seeds initial state, and a
+ * link to this same route with different params (e.g. the header's
+ * "Começar um projeto" while already here from a service page) doesn't
+ * remount it — keying on the query restarts the flow to match the URL.
+ */
 export function Configurator() {
+  const searchParams = useSearchParams();
+  return <ConfiguratorFlow key={searchParams.toString()} />;
+}
+
+function ConfiguratorFlow() {
   const searchParams = useSearchParams();
   const servicoParam = searchParams.get("servico");
   const focusParam = searchParams.get("focus");
@@ -227,11 +238,15 @@ export function Configurator() {
   // `ref.current` is still null (or still the old node) and silently do
   // nothing. A callback ref fires exactly when the new heading node is
   // actually attached, whenever that happens to be.
-  const headingRef = (node: HTMLHeadingElement | null) => {
+  //
+  // It must be a *stable* function: an inline callback is a new ref on every
+  // render, so React detaches/re-attaches it on each keystroke and the
+  // heading would steal focus back from the contact inputs mid-typing.
+  const headingRef = useCallback((node: HTMLHeadingElement | null) => {
     if (node && !isFirstRender.current) {
       node.focus();
     }
-  };
+  }, []);
 
   const estimate = useMemo(() => suggestScope(selection), [selection]);
 

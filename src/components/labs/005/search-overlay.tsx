@@ -8,6 +8,7 @@ import { useEter } from "@/components/labs/005/eter-context";
 import { PRODUCTS, formatPrice } from "@/components/labs/005/products";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { useDialogA11y } from "@/components/labs/005/use-dialog-a11y";
+import { normalizeSearch } from "@/lib/utils";
 
 export function SearchOverlay() {
   const { searchOpen, setSearchOpen } = useEter();
@@ -15,13 +16,12 @@ export function SearchOverlay() {
   const reducedMotion = usePrefersReducedMotion();
 
   const results = useMemo(() => {
-    if (!query.trim()) return [];
-    const q = query.trim().toLowerCase();
-    return PRODUCTS.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.notes.some((n) => n.toLowerCase().includes(q))
+    const q = normalizeSearch(query);
+    if (!q) return [];
+    return PRODUCTS.filter((p) =>
+      [p.name, p.category, ...p.notes, ...p.scentNotes].some((field) =>
+        normalizeSearch(field).includes(q)
+      )
     );
   }, [query]);
 

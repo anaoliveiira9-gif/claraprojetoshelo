@@ -138,6 +138,12 @@ export function DiscoveryMap({
     const el = containerRef.current;
     if (!el) return;
     function onWheel(event: WheelEvent) {
+      // Only claim the wheel when it would actually change the zoom: at the
+      // zoom limits, let it fall through so the page can still scroll past
+      // the map instead of getting stuck on it.
+      const zoomingOut = event.deltaY > 0;
+      if (zoomingOut && zoomRef.current <= MIN_ZOOM) return;
+      if (!zoomingOut && zoomRef.current >= MAX_ZOOM) return;
       event.preventDefault();
       const point = toSvgPoint(event.clientX, event.clientY);
       const delta = -event.deltaY * 0.0025;
@@ -266,8 +272,14 @@ export function DiscoveryMap({
   return (
     <div
       ref={containerRef}
-      className="relative h-full w-full touch-none select-none"
-      style={{ cursor: isDragging ? "grabbing" : isZoomed ? "grab" : "default" }}
+      className="relative h-full w-full select-none"
+      style={{
+        cursor: isDragging ? "grabbing" : isZoomed ? "grab" : "default",
+        // Unzoomed there is nothing to pan, so a vertical swipe must scroll
+        // the page (on phones the map spans the full width). Once zoomed,
+        // the map owns every touch gesture.
+        touchAction: isZoomed ? "none" : "pan-y",
+      }}
       role="group"
       aria-label="Mapa dos imóveis filtrados, agrupados por bairro. Use scroll ou pinça para zoom, arraste para navegar. Com o mapa focado, use as setas do teclado para navegar e Home para redefinir."
       tabIndex={0}

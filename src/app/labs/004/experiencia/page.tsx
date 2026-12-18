@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Form from "next/form";
 import { PROPERTIES } from "@/components/labs/004/data";
 import { PropertyCard } from "@/components/labs/004/property-card";
 import { serif } from "@/components/labs/004/theme";
@@ -22,9 +23,10 @@ export default function VerticeHomePage() {
           Busque por cidade ou bairro e filtre por tipo, preço e quartos.
         </p>
 
-        <form
+        {/* next/form, not a plain <form>: a native GET submit is a full page
+            load, which wipes the in-memory favorites this lab keeps. */}
+        <Form
           action="/labs/004/experiencia/imoveis"
-          method="GET"
           className="mt-10 flex flex-col gap-3 rounded-sm border border-[#DDD5C8] bg-[#F8F5F0] p-3 sm:flex-row sm:items-center sm:gap-0 sm:p-2"
         >
           <label className="flex-1 px-3 py-2">
@@ -64,7 +66,7 @@ export default function VerticeHomePage() {
           >
             Buscar imóveis
           </button>
-        </form>
+        </Form>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">

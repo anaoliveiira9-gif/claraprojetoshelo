@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { normalizeSearch } from "@/lib/utils";
 import { PROPERTIES, type PropertyType } from "./data";
 import { MapListView } from "./map-list-view";
 
@@ -20,14 +21,14 @@ export function ListingClient({
   const [precoMax, setPrecoMax] = useState("");
 
   const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = normalizeSearch(q);
     const min = precoMin ? Number(precoMin) : undefined;
     const max = precoMax ? Number(precoMax) : undefined;
     const quartos = quartosMin ? Number(quartosMin) : undefined;
 
     return PROPERTIES.filter((p) => {
       if (needle) {
-        const haystack = `${p.bairro} ${p.cidade} ${p.titulo}`.toLowerCase();
+        const haystack = normalizeSearch(`${p.bairro} ${p.cidade} ${p.titulo}`);
         if (!haystack.includes(needle)) return false;
       }
       if (tipo && p.tipo !== tipo) return false;

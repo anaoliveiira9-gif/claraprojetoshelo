@@ -5,7 +5,7 @@ import { Zap, Plus, Clock, CheckCircle2, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ToggleSwitch } from "@/components/labs/003/toggle-switch";
 
-type RunStatus = "success" | "warning";
+type RunStatus = "success" | "warning" | "none";
 
 type Automation = {
   id: string;
@@ -50,7 +50,7 @@ const SEED_AUTOMATIONS: Automation[] = [
     frequency: "A cada 1 hora",
     lastRun: "ontem às 18:00",
     lastRunStatus: "warning",
-    nextRun: "pausada",
+    nextRun: "na próxima hora cheia",
     history: [1, 1, 0.5, 1, 0.5, 0, 0],
   },
   {
@@ -63,6 +63,26 @@ const SEED_AUTOMATIONS: Automation[] = [
     lastRunStatus: "success",
     nextRun: "próxima sexta às 17h00",
     history: [1, 1, 1, 1, 1, 1, 1],
+  },
+];
+
+/** What "Criar automação" adds once the seed list is in place — new rules
+ * start paused, with no run history, until someone switches them on. */
+const NEW_AUTOMATION_TEMPLATES: Pick<Automation, "name" | "description" | "frequency">[] = [
+  {
+    name: "Cobrança de faturas vencidas",
+    description: "Envia lembrete ao cliente e ao financeiro quando uma fatura passa do vencimento.",
+    frequency: "Diária às 09h00",
+  },
+  {
+    name: "Triagem de chamados",
+    description: "Classifica novos chamados por área e prioridade assim que chegam.",
+    frequency: "Contínua — a cada novo chamado",
+  },
+  {
+    name: "Backup de relatórios",
+    description: "Arquiva os relatórios gerados na semana no armazenamento da empresa.",
+    frequency: "Semanal aos domingos, 23h00",
   },
 ];
 
@@ -93,7 +113,26 @@ export default function OrbitAutomacoesPage() {
   const [automations, setAutomations] = useState<Automation[]>([]);
 
   function handleCreate() {
-    setAutomations(SEED_AUTOMATIONS);
+    setAutomations((prev) => {
+      if (prev.length === 0) return SEED_AUTOMATIONS;
+      // Append — never reset what the user already toggled.
+      const created = prev.length - SEED_AUTOMATIONS.length;
+      const template = NEW_AUTOMATION_TEMPLATES[created % NEW_AUTOMATION_TEMPLATES.length];
+      const round = Math.floor(created / NEW_AUTOMATION_TEMPLATES.length);
+      return [
+        ...prev,
+        {
+          ...template,
+          id: `auto-new-${created + 1}`,
+          name: round === 0 ? template.name : `${template.name} (${round + 1})`,
+          enabled: false,
+          lastRun: "nunca executada",
+          lastRunStatus: "none",
+          nextRun: "conforme a agenda",
+          history: [0, 0, 0, 0, 0, 0, 0],
+        },
+      ];
+    });
   }
 
   function toggle(id: string, next: boolean) {
@@ -178,7 +217,7 @@ export default function OrbitAutomacoesPage() {
                       {a.frequency}
                     </span>
                     <span className="flex items-center gap-1">
-                      {a.lastRunStatus === "success" ? (
+                      {a.lastRunStatus === "none" ? null : a.lastRunStatus === "success" ? (
                         <CheckCircle2
                           className="h-3 w-3 text-[var(--orbit-accent)]"
                           aria-label="Sucesso"
@@ -191,7 +230,7 @@ export default function OrbitAutomacoesPage() {
                       )}
                       Última execução: {a.lastRun}
                     </span>
-                    <span>Próxima: {a.nextRun}</span>
+                    <span>Próxima: {a.enabled ? a.nextRun : "pausada"}</span>
                   </div>
                 </div>
               </div>

@@ -1,11 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { serif } from "./theme";
 
+function todayISO() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+const noopSubscribe = () => () => {};
+
 export function VisitForm({ propertyTitulo }: { propertyTitulo: string }) {
+  // "Today" in the visitor's own timezone, read only on the client so the
+  // server-rendered markup never disagrees with it during hydration.
+  const minDate = useSyncExternalStore(noopSubscribe, todayISO, () => undefined);
   const [status, setStatus] = useState<"idle" | "loading" | "done">("idle");
   const [nome, setNome] = useState("");
   const confirmationHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -106,6 +118,7 @@ export function VisitForm({ propertyTitulo }: { propertyTitulo: string }) {
         <input
           required
           type="date"
+          min={minDate}
           className="mt-1 w-full border-b border-[#DDD5C8] bg-transparent pb-1.5 text-sm text-[#241E1A] focus:border-[#2F4A3B] focus:outline-none"
         />
       </label>

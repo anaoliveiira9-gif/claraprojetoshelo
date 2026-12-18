@@ -56,6 +56,13 @@ export function getTableCapacityMax(table: TableOption): number {
   return Number(matches[matches.length - 1]);
 }
 
+/** Smallest party size a table takes (e.g. "4–10 pessoas" → 4). */
+export function getTableCapacityMin(table: TableOption): number {
+  const matches = table.capacity.match(/\d+/g);
+  if (!matches || matches.length === 0) return 1;
+  return Number(matches[0]);
+}
+
 export type ReservationSelection = {
   date: string; // ISO yyyy-mm-dd
   people: number;
@@ -93,12 +100,16 @@ function hashString(input: string): number {
  * not. Deterministic (no Math.random in render) so server and client agree,
  * and stable across re-renders for the same date.
  */
-export function getTimeSlots(dateISO: string): { time: string; available: boolean }[] {
+export function getTimeSlots(
+  dateISO: string,
+  /** Pass for today's date: slots at or before this "HH:mm" are gone. */
+  notBefore?: string,
+): { time: string; available: boolean }[] {
   const seed = hashString(dateISO);
   return TIME_SLOTS.map((time, index) => ({
     time,
     // Roughly a quarter of the slots read as booked, varying by date.
-    available: (seed + index * 7) % 4 !== 0,
+    available: (seed + index * 7) % 4 !== 0 && (!notBefore || time > notBefore),
   }));
 }
 

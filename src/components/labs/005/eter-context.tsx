@@ -41,28 +41,55 @@ const EterContext = createContext<EterState | null>(null);
 const CART_KEY = "eter-cart";
 const WISHLIST_KEY = "eter-wishlist";
 
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isCartLines(value: unknown): value is CartLine[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (line) =>
+        typeof line === "object" &&
+        line !== null &&
+        typeof (line as CartLine).slug === "string" &&
+        Number.isInteger((line as CartLine).quantity) &&
+        (line as CartLine).quantity > 0
+    )
+  );
+}
+
 /**
  * A tiny localStorage-backed external store. useSyncExternalStore (not an
  * effect + setState) is the React-endorsed way to read a browser-only
  * source like localStorage without a hydration mismatch: the server
  * snapshot is always the fallback, the client snapshot is the real value.
  */
-function createLocalStorageStore<T>(key: string, fallback: T) {
+function createLocalStorageStore<T>(
+  key: string,
+  fallback: T,
+  isValid: (value: unknown) => value is T
+) {
   let value = fallback;
   let loaded = false;
   const listeners = new Set<() => void>();
 
+  function read() {
+    try {
+      const raw = window.localStorage.getItem(key);
+      const parsed: unknown = raw ? JSON.parse(raw) : fallback;
+      // A stale or hand-edited entry of the wrong shape must not crash the
+      // whole shop — fall back to empty instead.
+      value = isValid(parsed) ? parsed : fallback;
+    } catch {
+      value = fallback;
+    }
+    loaded = true;
+  }
+
   function getSnapshot() {
     if (typeof window === "undefined") return fallback;
-    if (!loaded) {
-      try {
-        const raw = window.localStorage.getItem(key);
-        value = raw ? (JSON.parse(raw) as T) : fallback;
-      } catch {
-        value = fallback;
-      }
-      loaded = true;
-    }
+    if (!loaded) read();
     return value;
   }
 
@@ -70,14 +97,28 @@ function createLocalStorageStore<T>(key: string, fallback: T) {
     value = next;
     loaded = true;
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(key, JSON.stringify(next));
+      try {
+        window.localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Storage full or blocked (private mode): keep working in memory.
+      }
     }
     listeners.forEach((listener) => listener());
   }
 
   function subscribe(listener: () => void) {
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    // Keep the bag/wishlist in step across tabs of the same shop.
+    function onStorage(event: StorageEvent) {
+      if (event.key !== key) return;
+      read();
+      listener();
+    }
+    window.addEventListener("storage", onStorage);
+    return () => {
+      listeners.delete(listener);
+      window.removeEventListener("storage", onStorage);
+    };
   }
 
   function getServerSnapshot() {
@@ -89,11 +130,11 @@ function createLocalStorageStore<T>(key: string, fallback: T) {
 
 export function EterProvider({ children }: { children: React.ReactNode }) {
   const cartStore = useMemo(
-    () => createLocalStorageStore<CartLine[]>(CART_KEY, []),
+    () => createLocalStorageStore<CartLine[]>(CART_KEY, [], isCartLines),
     []
   );
   const wishlistStore = useMemo(
-    () => createLocalStorageStore<string[]>(WISHLIST_KEY, []),
+    () => createLocalStorageStore<string[]>(WISHLIST_KEY, [], isStringArray),
     []
   );
 

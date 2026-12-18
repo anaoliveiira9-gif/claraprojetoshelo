@@ -3,16 +3,32 @@
 import { useId, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { PAYMENT_METHODS, type PaymentMethodId } from "@/lib/config";
-import { suggestScope, type ProjectSelection } from "@/lib/diagnostic";
+import {
+  ADDON_OPTIONS,
+  BUILD_OPTIONS,
+  FEATURE_OPTIONS,
+  OBJECTIVE_OPTIONS,
+  PRIORITY_OPTIONS,
+  STYLE_OPTIONS,
+  suggestScope,
+  type ProjectSelection,
+} from "@/lib/diagnostic";
 import { formatEstimate, getService, type ServiceSlug } from "@/lib/pricing";
 import { submitBriefing } from "@/lib/briefing";
 import { createMockCharge, type MockChargeResult } from "@/lib/payments";
 import { SectionLabel } from "@/components/section-label";
 import { EmailLink, WhatsappLink } from "@/components/contact-links";
 
-function parseListParam(value: string | undefined) {
+/** Keeps only values the pricing engine knows — the query string is
+ * user-editable, and an unknown project type would price as "R$ NaN". */
+function parseListParam<T extends string>(
+  value: string | undefined,
+  allowed: readonly T[]
+): T[] {
   if (!value) return [];
-  return value.split(",").filter(Boolean);
+  return value
+    .split(",")
+    .filter((item): item is T => (allowed as readonly string[]).includes(item));
 }
 
 export function BudgetFlow({
@@ -38,20 +54,30 @@ export function BudgetFlow({
   email?: string;
   company?: string;
 }) {
-  const selection = useMemo<ProjectSelection>(
-    () => ({
-      builds: parseListParam(builds) as ProjectSelection["builds"],
-      objectives: parseListParam(objectives) as ProjectSelection["objectives"],
-      features: parseListParam(features) as ProjectSelection["features"],
-      priorities: parseListParam(priorities) as ProjectSelection["priorities"],
-      addons: parseListParam(addons) as ProjectSelection["addons"],
-      style: (style || null) as ProjectSelection["style"],
-      initialService: servico
-        ? (getService(servico)?.slug as ServiceSlug | undefined)
-        : undefined,
-    }),
-    [builds, objectives, features, priorities, addons, style, servico]
-  );
+  const selection = useMemo<ProjectSelection>(() => {
+    const service = servico ? getService(servico) : undefined;
+    const parsedBuilds = parseListParam(builds, BUILD_OPTIONS);
+    const parsedAddons = parseListParam(addons, ADDON_OPTIONS);
+    return {
+      // Arriving with only ?servico= (no configurator answers yet) still
+      // means "this service" — seed it the same way the configurator does.
+      builds:
+        parsedBuilds.length === 0 && service?.buildOption
+          ? [service.buildOption]
+          : parsedBuilds,
+      objectives: parseListParam(objectives, OBJECTIVE_OPTIONS),
+      features: parseListParam(features, FEATURE_OPTIONS),
+      priorities: parseListParam(priorities, PRIORITY_OPTIONS),
+      addons:
+        service?.addonOption && !parsedAddons.includes(service.addonOption)
+          ? [...parsedAddons, service.addonOption]
+          : parsedAddons,
+      style: (STYLE_OPTIONS as readonly string[]).includes(style ?? "")
+        ? (style as ProjectSelection["style"])
+        : null,
+      initialService: service?.slug as ServiceSlug | undefined,
+    };
+  }, [builds, objectives, features, priorities, addons, style, servico]);
 
   const hasSelection = selection.builds.length > 0 || Boolean(selection.initialService);
   const estimate = useMemo(() => suggestScope(selection), [selection]);

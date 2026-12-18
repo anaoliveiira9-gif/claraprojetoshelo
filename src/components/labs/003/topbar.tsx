@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bell, ChevronDown, LogOut, Search, User } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,8 @@ function useCloseOnEscape(
 }
 
 export function OrbitTopbar() {
+  const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState("");
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const notifRef = useClickOutside(() => setNotifOpen(false));
@@ -71,15 +74,29 @@ export function OrbitTopbar() {
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[var(--orbit-border)] bg-[var(--orbit-surface)] px-4 sm:px-6">
-      <div className="relative w-full max-w-sm">
+      <form
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const query = searchQuery.trim();
+          router.push(
+            query
+              ? `/labs/003/experiencia/app/dados?q=${encodeURIComponent(query)}`
+              : "/labs/003/experiencia/app/dados",
+          );
+        }}
+        className="relative w-full max-w-sm"
+      >
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--orbit-secondary)]" />
         <input
           type="search"
-          aria-label="Buscar processos, automações"
-          placeholder="Buscar processos, automações…"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          aria-label="Buscar processos, áreas, responsáveis"
+          placeholder="Buscar processos, áreas, pessoas…"
           className="w-full rounded-md border border-[var(--orbit-border)] bg-[var(--orbit-bg)] py-1.5 pl-8 pr-3 text-sm text-[var(--orbit-ink)] outline-none placeholder:text-[var(--orbit-secondary)] focus:border-[var(--orbit-accent)]"
         />
-      </div>
+      </form>
 
       <div className="flex items-center gap-2">
         <div ref={notifRef} className="relative">

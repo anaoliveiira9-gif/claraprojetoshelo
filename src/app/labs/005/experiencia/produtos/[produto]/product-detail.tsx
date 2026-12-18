@@ -58,7 +58,7 @@ export function ProductDetail({ product }: { product: Product }) {
           ))}
         </div>
 
-        <div className="mt-10 flex items-center gap-4">
+        <div className="mt-10 flex flex-wrap items-center gap-4 sm:flex-nowrap">
           <div className="flex items-center border border-[#171512]/20">
             <button
               type="button"
@@ -85,7 +85,7 @@ export function ProductDetail({ product }: { product: Product }) {
             type="button"
             data-cursor-hover
             onClick={() => addToCart(product.slug, quantity)}
-            className="flex flex-1 items-center justify-center bg-[#171512] px-8 py-4 font-eter-sans text-xs uppercase tracking-[0.2em] text-[#F6F1E9] transition-[background-color,transform] duration-150 hover:bg-[#7A5A28] active:scale-[0.98]"
+            className="order-last flex w-full items-center justify-center bg-[#171512] px-8 py-4 sm:order-none sm:w-auto sm:flex-1 font-eter-sans text-xs uppercase tracking-[0.2em] text-[#F6F1E9] transition-[background-color,transform] duration-150 hover:bg-[#7A5A28] active:scale-[0.98]"
           >
             Adicionar à sacola
           </button>

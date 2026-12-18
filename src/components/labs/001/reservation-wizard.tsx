@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, Plus, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -13,17 +13,35 @@ import {
   NOIR_FOCUS_RING,
   PrimaryButton,
 } from "@/components/labs/001/noir-ui";
-import { buildMonthGrid, WEEKDAY_LABELS } from "@/components/labs/001/calendar";
+import { buildMonthGrid, toISODate, WEEKDAY_LABELS } from "@/components/labs/001/calendar";
 import {
   getTimeSlots,
   createReservation,
   TABLES,
   getTableById,
   getTableCapacityMax,
+  getTableCapacityMin,
   type ReservationConfirmation,
 } from "@/components/labs/001/reservation";
 
 const STEPS = ["Noite", "Mesa", "Horário", "Confirmação"] as const;
+
+const noopSubscribe = () => () => {};
+
+/**
+ * Today's date in the visitor's own timezone, or null during SSR. The
+ * server's clock (UTC on Vercel) is a different calendar day than Brazil's
+ * every evening, so "which days are past" must only ever be decided on the
+ * client — otherwise the server-rendered calendar disagrees with hydration.
+ */
+function useTodayISO() {
+  return useSyncExternalStore(noopSubscribe, () => toISODate(new Date()), () => null);
+}
+
+function currentHHMM() {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
 
 function formatDateLong(iso: string) {
   const [year, month, day] = iso.split("-").map(Number);
@@ -99,16 +117,25 @@ export function ReservationWizard() {
   const [confirmation, setConfirmation] = useState<ReservationConfirmation | null>(null);
   const [direction, setDirection] = useState(1);
 
-  const today = useMemo(() => new Date(), []);
+  const todayISO = useTodayISO();
   const months = useMemo(() => {
+    if (!todayISO) return [];
+    const [y, m, d] = todayISO.split("-").map(Number);
+    const today = new Date(y, m - 1, d);
     const first = buildMonthGrid(today.getFullYear(), today.getMonth(), today);
     const nextDate = new Date(today.getFullYear(), today.getMonth() + 1, 1);
     const second = buildMonthGrid(nextDate.getFullYear(), nextDate.getMonth(), today);
     return [first, second];
-  }, [today]);
+  }, [todayISO]);
 
-  const timeSlots = useMemo(() => (date ? getTimeSlots(date) : []), [date]);
+  // Tonight's hours that have already gone by can't be booked.
+  const timeSlots = useMemo(
+    () => (date ? getTimeSlots(date, date === todayISO ? currentHHMM() : undefined) : []),
+    [date, todayISO],
+  );
+  const hasAnySlot = timeSlots.some((s) => s.available);
   const table = getTableById(tableId);
+  const minPeople = table ? getTableCapacityMin(table) : 1;
   const maxPeople = table ? getTableCapacityMax(table) : 10;
   const ambiance = useAmbiance(step, date, tableId, time, timeSlots);
 
@@ -344,10 +371,11 @@ export function ReservationWizard() {
                             aria-pressed={isSelected}
                             onClick={() => {
                               setTableId(option.id);
-                              // A table's capacity is a real ceiling, not decoration —
-                              // clamp any already-chosen party size down to fit it.
+                              // A table's capacity is a real range, not decoration —
+                              // clamp any already-chosen party size into it.
+                              const min = getTableCapacityMin(option);
                               const max = getTableCapacityMax(option);
-                              setPeople((p) => Math.min(p, max));
+                              setPeople((p) => Math.min(max, Math.max(min, p)));
                             }}
                             className={cn(
                               "flex items-start justify-between gap-6 rounded-sm border px-5 py-4 text-left transition-colors",
@@ -385,8 +413,8 @@ export function ReservationWizard() {
                       <button
                         type="button"
                         data-cursor-hover
-                        disabled={people <= 1}
-                        onClick={() => setPeople((p) => Math.max(1, p - 1))}
+                        disabled={people <= minPeople}
+                        onClick={() => setPeople((p) => Math.max(minPeople, p - 1))}
                         className={cn(
                           "flex h-9 w-9 items-center justify-center rounded-full border border-[#F1E9DD]/25 text-[#F1E9DD] transition-colors hover:border-[#7C2A2A] hover:text-[#7C2A2A] disabled:cursor-not-allowed disabled:opacity-30",
                           NOIR_FOCUS_RING,
@@ -418,7 +446,7 @@ export function ReservationWizard() {
                       </button>
                       {table && (
                         <span className="font-sans text-[10px] uppercase tracking-[0.15em] text-[#F1E9DD]/55">
-                          Máx. {maxPeople} nesta mesa
+                          {minPeople}–{maxPeople} nesta mesa
                         </span>
                       )}
                     </div>
@@ -464,6 +492,11 @@ export function ReservationWizard() {
                         </button>
                       ))}
                     </div>
+                    {!hasAnySlot && (
+                      <p className="mt-6 font-sans text-sm text-[#F1E9DD]/70">
+                        Não há mais horários livres nesta noite — volte e escolha outra data.
+                      </p>
+                    )}
                   </div>
                 )}
               </motion.div>

@@ -45,9 +45,10 @@ export function WhatsappLink({
   children: ReactNode;
 }) {
   const { contact } = useSiteContent();
-  const whatsappUrl = contact.whatsappNumber
-    ? `https://wa.me/${contact.whatsappNumber}`
-    : null;
+  // wa.me only accepts bare digits — strip the "+55 (11) 9…" formatting
+  // people naturally type into the admin field.
+  const whatsappDigits = contact.whatsappNumber?.replace(/\D/g, "") ?? "";
+  const whatsappUrl = whatsappDigits ? `https://wa.me/${whatsappDigits}` : null;
   if (!whatsappUrl) {
     return (
       <span

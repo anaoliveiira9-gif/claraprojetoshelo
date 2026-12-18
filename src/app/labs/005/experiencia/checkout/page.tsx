@@ -85,7 +85,10 @@ export default function CheckoutPage() {
     clearCart();
   }
 
-  if (cartProducts.length === 0 && step === 0) {
+  // Any step before the confirmation needs something in the bag — the cart
+  // drawer stays reachable from the nav mid-checkout, so it can be emptied
+  // on "Dados"/"Entrega"/"Pagamento" too, not just on the first step.
+  if (cartProducts.length === 0 && step < 4) {
     return (
       <main className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-center justify-center px-6 text-center">
         <p className="font-eter-serif text-2xl">Sua sacola está vazia.</p>

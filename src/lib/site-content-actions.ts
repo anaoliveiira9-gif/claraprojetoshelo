@@ -1,11 +1,27 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { ADMIN_SESSION_COOKIE, verifySessionToken } from "@/lib/admin-auth";
 import { getSiteContent, saveSiteContent, type SiteContent } from "@/lib/site-content";
 
 export interface SaveState {
   saved?: boolean;
   error?: string;
+}
+
+const UNAUTHORIZED: SaveState = {
+  error: "Sessão expirada. Entre novamente no painel para salvar.",
+};
+
+/**
+ * Server Actions are public POST endpoints — the `/admin` proxy only guards
+ * page navigations, not a direct action call — so every write re-checks the
+ * admin session cookie itself before touching stored content.
+ */
+async function isAdminSession(): Promise<boolean> {
+  const store = await cookies();
+  return verifySessionToken(store.get(ADMIN_SESSION_COOKIE)?.value);
 }
 
 /**
@@ -17,6 +33,7 @@ async function patchAndSave<K extends keyof SiteContent>(
   key: K,
   value: SiteContent[K]
 ): Promise<SaveState> {
+  if (!(await isAdminSession())) return UNAUTHORIZED;
   try {
     const current = await getSiteContent();
     const next: SiteContent = { ...current, [key]: value };
@@ -32,6 +49,7 @@ export async function saveBrandAndContact(
   brand: SiteContent["brand"],
   contact: SiteContent["contact"]
 ): Promise<SaveState> {
+  if (!(await isAdminSession())) return UNAUTHORIZED;
   try {
     const current = await getSiteContent();
     const next: SiteContent = { ...current, brand, contact };
